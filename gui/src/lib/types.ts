@@ -122,6 +122,12 @@ export interface Host {
   selectEntry(entry: number | null): void;
   /** Open the hex viewer at an entry, or bring it forward. */
   showHex(entry: number): Promise<void>;
+  /** The file name to propose for exporting an entry: its name plus .prg or .crt. */
+  exportName(index: number): Promise<string>;
+  /** Where to export to, suggesting `suggested`; null when the chooser is dismissed. */
+  pickExportPath(suggested: string): Promise<string | null>;
+  /** Write an entry out as a file; rejects with the reason. The cart is not changed. */
+  exportEntry(index: number, path: string): Promise<void>;
 }
 
 /** A run of bytes with one owner, as the hex view marks it. Mirrors `RegionDto` in

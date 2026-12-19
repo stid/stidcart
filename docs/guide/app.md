@@ -36,6 +36,10 @@ These are the values `stidcart list` prints. A file the app can't describe shows
 - **Replace, hide, remove:** use the entry's "⋯" button or right-click it. Replace… swaps the
   entry's data and keeps its name and place. A hidden entry stays on the cart, but neither menu
   lists it on the C64; Show brings it back.
+- **Export:** Export… in an entry's menu writes the entry out as a file, a program as a `.prg` and
+  a cartridge as a `.crt`, where the save dialog says. It writes the entry as the window shows
+  it, saved or not, and doesn't change the cart. It is what
+  [`stidcart extract`](cli.md#taking-entries-out) writes.
 - **Align:** Add Aligned… adds a multi-bank cartridge on a 64 KB boundary, and Align to 64 KB in
   an entry's menu does the same for one already on the cart. Use it if a cartridge doesn't start
   without it.
@@ -123,6 +127,8 @@ Some carts can be shown but not safely written back, such as one whose firmware 
 copy stidcart carries. The app opens such a cart view-only and gives the reason. These are the
 carts `stidcart edit` refuses; see
 [Carts it won't open or edit](cli.md#carts-it-wont-open-or-edit).
+
+A view-only cart still gives up its entries: right-click one for Export… and Show in Hex Viewer.
 
 When the only reason is a menu stidcart doesn't know, the menu picker stays. Choosing a menu
 there replaces the one on the cart and makes it editable.

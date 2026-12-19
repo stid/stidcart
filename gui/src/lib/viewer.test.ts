@@ -49,6 +49,9 @@ function fakeHost(overrides: Partial<Host> = {}): Host {
     exit: vi.fn(async () => {}),
     selectEntry: vi.fn(),
     showHex: vi.fn(async () => {}),
+    exportName: vi.fn(async () => 'hello.prg'),
+    pickExportPath: vi.fn(async () => null),
+    exportEntry: vi.fn(async () => {}),
     ...overrides,
   };
 }
@@ -417,5 +420,47 @@ describe('the selected entry (menu-meta)', () => {
     expect(v.generation).toBe(first + 1);
     await v.newCart();
     expect(v.generation).toBe(first + 2);
+  });
+});
+
+describe('exporting an entry (extract-entries)', () => {
+  test('AC-231 (RENDER): Export… proposes the entry\'s file name and writes where the dialog says', async () => {
+    const host = fakeHost({ pickExportPath: vi.fn(async () => '/out/hello.prg') });
+    const v = await opened(host);
+    await v.exportEntry(0);
+    expect(host.exportName).toHaveBeenCalledExactlyOnceWith(0);
+    expect(host.pickExportPath).toHaveBeenCalledExactlyOnceWith('hello.prg');
+    expect(host.exportEntry).toHaveBeenCalledExactlyOnceWith(0, '/out/hello.prg');
+    expect(v.state).toEqual({ kind: 'document', doc: clean });
+    expect(v.notice).toBeNull();
+  });
+
+  test('AC-231 (RENDER): cancelling the dialog writes nothing', async () => {
+    const host = fakeHost();
+    const v = await opened(host);
+    await v.exportEntry(1);
+    expect(host.pickExportPath).toHaveBeenCalledExactlyOnceWith('hello.prg');
+    expect(host.exportEntry).not.toHaveBeenCalled();
+    expect(v.notice).toBeNull();
+  });
+
+  test('AC-231 (RENDER): a failed write shows the reason and changes nothing', async () => {
+    const host = fakeHost({
+      pickExportPath: vi.fn(async () => '/nowhere/hello.prg'),
+      exportEntry: vi.fn(async () => {
+        throw "writing '/nowhere/hello.prg': No such file or directory";
+      }),
+    });
+    const v = await opened(host, dirty);
+    await v.exportEntry(0);
+    expect(v.notice).toMatch(/No such file or directory/);
+    expect(v.state).toEqual({ kind: 'document', doc: dirty });
+  });
+
+  test('AC-231 (RENDER): a view-only cart exports too', async () => {
+    const host = fakeHost({ pickExportPath: vi.fn(async () => '/out/hello.prg') });
+    const v = await opened(host, doc({ readOnly: 'reserved region EAPI differs from the embedded firmware' }));
+    await v.exportEntry(0);
+    expect(host.exportEntry).toHaveBeenCalledExactlyOnceWith(0, '/out/hello.prg');
   });
 });

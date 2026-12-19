@@ -40,6 +40,7 @@
     onadd,
     onselect,
     onhex,
+    onexport,
   }: {
     listing: Listing;
     file: string;
@@ -58,6 +59,8 @@
     onselect?: (index: number | null) => void;
     /** Given, an entry's menu offers the hex viewer at that entry. */
     onhex?: (index: number) => void;
+    /** Given, an entry's menu offers writing that entry out as a file. */
+    onexport?: (index: number) => void;
   } = $props();
 
   /** The menus a cart can boot into, by the names the listing shows (D-042). */
@@ -209,6 +212,7 @@
         canDown: reorder && canStep(tree, index, 1),
         onmove: (m: EntryMove) => moved(index, m),
         onhex,
+        onexport,
       }}
       <EntryMenu {row} {actions} onedit={edit} onrename={(n) => (renaming = n)} {onreplace} {...menu}>
         {#snippet children(props)}
@@ -225,6 +229,32 @@
             <td class="more-col">
               <EntryMenu {row} {actions} onedit={edit} onrename={(n) => (renaming = n)} {onreplace} {...menu} />
             </td>
+            {#if hasFolders}<td class="edge" aria-hidden="true"></td>{/if}
+          </tr>
+        {/snippet}
+      </EntryMenu>
+    {:else if onexport}
+      <!-- A view-only cart: the row's right-click menu offers what changes nothing. -->
+      <EntryMenu
+        {row}
+        actions={{ alignable: false }}
+        onedit={edit}
+        onrename={() => {}}
+        onreplace={() => {}}
+        {onhex}
+        {onexport}
+        viewOnly
+      >
+        {#snippet children(props)}
+          <tr
+            {...props}
+            data-entry={row.index}
+            data-folder={row.folder || undefined}
+            aria-selected={selected === row.index}
+            onclick={() => (selected = row.index)}
+          >
+            {#if hasFolders}<td class="edge" aria-hidden="true"></td>{/if}
+            {@render cells(row)}
             {#if hasFolders}<td class="edge" aria-hidden="true"></td>{/if}
           </tr>
         {/snippet}
