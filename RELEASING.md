@@ -16,18 +16,23 @@ A release is built by `.github/workflows/release.yml` from a tag on `main`.
 3. The workflow builds the command for macOS, Linux and Windows, the macOS app as a `.dmg`, the
    Linux app as an AppImage and a `.deb` and the Windows app as an installer, and attaches them
    with a `SHA256SUMS` file to a draft release. Linux is built for x86_64 and for 64-bit ARM
-   (`aarch64`); macOS is universal and Windows x86_64. Read the draft, try a download, then
-   publish it.
-4. Publishing runs `.github/workflows/tap.yml`, which points the Homebrew tap at the new release
+   (`aarch64`); macOS is universal and Windows x86_64. Read the draft and try a download.
+4. Write the release notes into the draft. It starts with GitHub's list of pull requests, which
+   says little to someone using the tool: lead with what is new and how to use it, then fixes,
+   then dependency updates in a line, and end with the full-changelog link. The notes of
+   [v0.33.0](https://github.com/stid/stidcart/releases/tag/v0.33.0) are the model. Then publish.
+5. Publishing runs `.github/workflows/tap.yml`, which points the Homebrew tap at the new release
    (see [The Homebrew tap](#the-homebrew-tap)). Its run and the tap's own `Tests` run should both
    end green.
+
+With Claude Code, the `release` skill in `.claude/skills/` walks these steps.
 
 The workflow refuses a tag that names another version or a commit that is not on `main`. A pull
 request that changes the workflow runs the same build as a dry run: nothing is released, and the
 files are in the run's `release` artifact. To repeat the run for a tag, delete the draft first.
 
 A `v*` tag cannot be moved or deleted once pushed, and a published release cannot be changed:
-its files and its tag are locked (D-078). Homebrew checks each download against the checksum in
+its files and its tag are locked (D-078); its notes can still be edited. Homebrew checks each download against the checksum in
 the tap, so a file is never replaced. A release that went out wrong is followed by a new version.
 A tag pushed on the wrong commit is removed by switching off the "release tags" ruleset in the
 repository's settings for as long as that takes.
