@@ -1,6 +1,7 @@
 # The command line
 
-`stidcart` builds, lists and edits EasyFlash cartridge images. Some examples come first, then what
+`stidcart` builds, lists and edits EasyFlash cartridge images, and takes entries back out of
+them. Some examples come first, then what
 each part means, and [every option](#every-option) is at the end. Installing it is in the
 [README](../../README.md#installing).
 
@@ -33,6 +34,14 @@ Give entries titles and folders:
 stidcart edit out.crt --title 0 "RAM Test" --folder 0 Tools
 stidcart edit out.crt --new-folder Tools --move-folder Tools 0
 stidcart edit out.crt --import meta.toml   # see "Titles for many entries at once"
+```
+
+Take entries back out:
+
+```bash
+stidcart extract out.crt 0               # writes the entry as a file named after it
+stidcart extract out.crt 2 -o game.prg   # or where you say
+stidcart extract out.crt --all dumped/   # every entry, into a directory
 ```
 
 The numbers are the ones `list` prints.
@@ -124,6 +133,26 @@ author = "stid"
 folder = "Tools"
 ```
 
+## Taking entries out
+
+`extract` writes an entry as the file it was built from. A program comes out as a `.prg`, load
+address first. A cartridge comes out as a `.crt` of its own, which `build` and `edit --add` take
+again. The cart itself is not changed.
+
+Without `-o` the file is named after the entry, with `.prg` or `.crt` added, in the current
+directory. A character that can't be in a file name, such as `/` or `:`, is written as `_`. A file
+that is already there is replaced.
+
+`--all DIR` writes every entry, hidden ones too, and creates the directory if it is missing. If
+two entries would get the same file name, the later one gets `-2` before the extension, the next
+`-3`, and so on. Upper and lower case count as the same here, since many file systems treat them
+so.
+
+What is in the file is the entry's data and name. Its title and other details, its folder, and the
+hidden and alignment marks belong to the cart and stay there.
+
+`extract` reads any cart `list` can show, including one `edit` refuses.
+
 ## Carts it won't open or edit
 
 `list` shows anything it can describe. `edit` asks for more, because it has to write the cart
@@ -151,6 +180,8 @@ flag that some other tool set. stidcart doesn't use it, keeps it through every o
 usage: stidcart build [-e NAME] [--menu MENU] [--hide INPUT]... [--align INPUT]... -o OUTPUT INPUT...
        stidcart list [--bytes] CART.crt
        stidcart edit CART.crt [-o OUTPUT] [OPERATION]...
+       stidcart extract CART.crt N [-o FILE]
+       stidcart extract CART.crt --all DIR
        stidcart --version
 
   build           create a cartridge image from programs and cartridge images
@@ -165,6 +196,12 @@ usage: stidcart build [-e NAME] [--menu MENU] [--hide INPUT]... [--align INPUT].
   list            show what a cartridge image contains, sizes in bytes, KB or MB
   --bytes         give every size and the free space as exact byte counts
   CART.crt        the image to read
+
+  extract         write an entry out as a file: a program as a .prg, a cartridge as a .crt
+  N               the entry's index, as `list` prints it
+  -o FILE         where to write it (default: the entry's name plus .prg or .crt, here)
+  --all DIR       write every entry into DIR, created if missing; a file name already
+                  taken gets -2, -3, ... before the extension
 
   edit            change an existing image, writing over it unless -o is given
   -o OUTPUT       write the result here and leave CART.crt untouched

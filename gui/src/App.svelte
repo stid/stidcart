@@ -67,6 +67,7 @@
           onadd={(aligned) => void viewer.add(aligned)}
           onselect={(index) => host.selectEntry(index)}
           onhex={(index) => void host.showHex(index)}
+          onexport={(index) => void viewer.exportEntry(index)}
         />
       {/key}
     {:else if viewer.state.kind === 'error'}

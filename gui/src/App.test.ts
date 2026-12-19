@@ -41,6 +41,9 @@ function fakeHost(openDocument: Host['openDocument']) {
     exit: vi.fn(async () => {}),
     selectEntry: vi.fn(),
     showHex: vi.fn(async () => {}),
+    exportName: vi.fn(async () => 'hello.prg'),
+    pickExportPath: vi.fn(async () => null),
+    exportEntry: vi.fn(async () => {}),
   };
   return { host, drop: (paths: string[]) => dropped(paths) };
 }

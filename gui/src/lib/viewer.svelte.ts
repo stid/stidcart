@@ -155,6 +155,18 @@ export function createViewer(host: Host) {
       const [path] = await host.pickInputs();
       if (path !== undefined) await attempt(() => host.edit({ kind: 'replace', index, path }));
     },
+    /** Write one entry out as a file, where a save dialog says. The cart is not changed, so this
+     * works on a view-only cart too. */
+    async exportEntry(index: number) {
+      if (!doc) return;
+      notice = null;
+      try {
+        const path = await host.pickExportPath(await host.exportName(index));
+        if (path !== null) await host.exportEntry(index, path);
+      } catch (e) {
+        notice = String(e);
+      }
+    },
     async drop(paths: string[]) {
       if (editable) {
         await attempt(() => host.edit({ kind: 'add', paths, aligned: false }));

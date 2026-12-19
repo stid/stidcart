@@ -15,6 +15,8 @@
     onreplace,
     onmove,
     onhex,
+    onexport,
+    viewOnly = false,
     folders = [],
     canUp = false,
     canDown = false,
@@ -29,6 +31,10 @@
     onmove?: (move: EntryMove) => void;
     /** Given, the menu offers the hex viewer at this entry. */
     onhex?: (index: number) => void;
+    /** Given, the menu offers writing this entry out as a file. */
+    onexport?: (index: number) => void;
+    /** The cart can't be edited: the menu offers only what changes nothing. */
+    viewOnly?: boolean;
     /** The cart's folders, in the tree's order. */
     folders?: string[];
     /** Whether the entry can go up or down within its folder, or among the loose entries. */
@@ -51,78 +57,85 @@
 </script>
 
 {#snippet items()}
-  <DropdownMenu.Item
-    class="menu-item"
-    onSelect={() => {
-      toField = true;
-      onrename(row.index);
-    }}>Rename</DropdownMenu.Item
-  >
-  <DropdownMenu.Item class="menu-item" onSelect={() => onreplace(row.index)}>Replace…</DropdownMenu.Item>
-  <DropdownMenu.Item
-    class="menu-item"
-    onSelect={() => onedit({ kind: 'setHidden', index: row.index, hidden: !hidden })}
-    >{hidden ? 'Show' : 'Hide'}</DropdownMenu.Item
-  >
-  {#if actions.alignable}
+  {#if !viewOnly}
     <DropdownMenu.Item
       class="menu-item"
-      onSelect={() => onedit({ kind: 'setAligned', index: row.index, aligned: !aligned })}
-      >{aligned ? 'Remove 64 KB alignment' : 'Align to 64 KB'}</DropdownMenu.Item
+      onSelect={() => {
+        toField = true;
+        onrename(row.index);
+      }}>Rename</DropdownMenu.Item
     >
-  {/if}
-  {#if onmove}
-    <DropdownMenu.Separator class="menu-separator" />
-    <DropdownMenu.Sub>
-      <DropdownMenu.SubTrigger class="menu-item">Move to</DropdownMenu.SubTrigger>
-      <DropdownMenu.SubContent class="menu">
-        <!-- Where the entry is reads as a checked choice, never as a greyed heading (D-063). -->
-        <DropdownMenu.RadioGroup value={row.folder}>
-          <DropdownMenu.GroupHeading class="menu-label">// folders</DropdownMenu.GroupHeading>
-          {#each folders as name (name)}
+    <DropdownMenu.Item class="menu-item" onSelect={() => onreplace(row.index)}>Replace…</DropdownMenu.Item>
+    <DropdownMenu.Item
+      class="menu-item"
+      onSelect={() => onedit({ kind: 'setHidden', index: row.index, hidden: !hidden })}
+      >{hidden ? 'Show' : 'Hide'}</DropdownMenu.Item
+    >
+    {#if actions.alignable}
+      <DropdownMenu.Item
+        class="menu-item"
+        onSelect={() => onedit({ kind: 'setAligned', index: row.index, aligned: !aligned })}
+        >{aligned ? 'Remove 64 KB alignment' : 'Align to 64 KB'}</DropdownMenu.Item
+      >
+    {/if}
+    {#if onmove}
+      <DropdownMenu.Separator class="menu-separator" />
+      <DropdownMenu.Sub>
+        <DropdownMenu.SubTrigger class="menu-item">Move to</DropdownMenu.SubTrigger>
+        <DropdownMenu.SubContent class="menu">
+          <!-- Where the entry is reads as a checked choice, never as a greyed heading (D-063). -->
+          <DropdownMenu.RadioGroup value={row.folder}>
+            <DropdownMenu.GroupHeading class="menu-label">// folders</DropdownMenu.GroupHeading>
+            {#each folders as name (name)}
+              <DropdownMenu.RadioItem
+                class="menu-item check-item"
+                value={name}
+                onSelect={() => name !== row.folder && onmove({ kind: 'folder', name })}
+              >
+                {#snippet children({ checked })}<span class="check" aria-hidden="true">{checked ? '✓' : ''}</span
+                  >{name}{/snippet}
+              </DropdownMenu.RadioItem>
+            {/each}
+            <DropdownMenu.Separator class="menu-separator" />
             <DropdownMenu.RadioItem
               class="menu-item check-item"
-              value={name}
-              onSelect={() => name !== row.folder && onmove({ kind: 'folder', name })}
+              value=""
+              onSelect={() => row.folder !== '' && onmove({ kind: 'noFolder' })}
             >
               {#snippet children({ checked })}<span class="check" aria-hidden="true">{checked ? '✓' : ''}</span
-                >{name}{/snippet}
+                >Not in a folder{/snippet}
             </DropdownMenu.RadioItem>
-          {/each}
+          </DropdownMenu.RadioGroup>
           <DropdownMenu.Separator class="menu-separator" />
-          <DropdownMenu.RadioItem
+          <DropdownMenu.Item
             class="menu-item check-item"
-            value=""
-            onSelect={() => row.folder !== '' && onmove({ kind: 'noFolder' })}
+            onSelect={() => {
+              toField = true;
+              onmove({ kind: 'newFolder' });
+            }}><span class="check" aria-hidden="true"></span>New Folder with Entry</DropdownMenu.Item
           >
-            {#snippet children({ checked })}<span class="check" aria-hidden="true">{checked ? '✓' : ''}</span
-              >Not in a folder{/snippet}
-          </DropdownMenu.RadioItem>
-        </DropdownMenu.RadioGroup>
-        <DropdownMenu.Separator class="menu-separator" />
-        <DropdownMenu.Item
-          class="menu-item check-item"
-          onSelect={() => {
-            toField = true;
-            onmove({ kind: 'newFolder' });
-          }}><span class="check" aria-hidden="true"></span>New Folder with Entry</DropdownMenu.Item
-        >
-      </DropdownMenu.SubContent>
-    </DropdownMenu.Sub>
-    <DropdownMenu.Separator class="menu-separator" />
-    <DropdownMenu.Item class="menu-item" disabled={!canUp} onSelect={() => onmove({ kind: 'up' })}>Move up</DropdownMenu.Item>
-    <DropdownMenu.Item class="menu-item" disabled={!canDown} onSelect={() => onmove({ kind: 'down' })}
-      >Move down</DropdownMenu.Item
-    >
+        </DropdownMenu.SubContent>
+      </DropdownMenu.Sub>
+      <DropdownMenu.Separator class="menu-separator" />
+      <DropdownMenu.Item class="menu-item" disabled={!canUp} onSelect={() => onmove({ kind: 'up' })}>Move up</DropdownMenu.Item>
+      <DropdownMenu.Item class="menu-item" disabled={!canDown} onSelect={() => onmove({ kind: 'down' })}
+        >Move down</DropdownMenu.Item
+      >
+    {/if}
+    {#if onexport || onhex}<DropdownMenu.Separator class="menu-separator" />{/if}
+  {/if}
+  {#if onexport}
+    <DropdownMenu.Item class="menu-item" onSelect={() => onexport(row.index)}>Export…</DropdownMenu.Item>
   {/if}
   {#if onhex}
-    <DropdownMenu.Separator class="menu-separator" />
     <DropdownMenu.Item class="menu-item" onSelect={() => onhex(row.index)}>Show in Hex Viewer</DropdownMenu.Item>
   {/if}
-  <DropdownMenu.Separator class="menu-separator" />
-  <DropdownMenu.Item class="menu-item danger" onSelect={() => onedit({ kind: 'remove', index: row.index })}
-    >Remove</DropdownMenu.Item
-  >
+  {#if !viewOnly}
+    <DropdownMenu.Separator class="menu-separator" />
+    <DropdownMenu.Item class="menu-item danger" onSelect={() => onedit({ kind: 'remove', index: row.index })}
+      >Remove</DropdownMenu.Item
+    >
+  {/if}
 {/snippet}
 
 {#if children}

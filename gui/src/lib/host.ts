@@ -83,6 +83,16 @@ export const host: Host = {
   async showHex(entry) {
     await invoke('show_hex', { entry });
   },
+  exportName(index) {
+    return invoke<string>('export_name', { index });
+  },
+  async pickExportPath(suggested) {
+    const filter = suggested.endsWith('.crt') ? CRT : { name: 'Program', extensions: ['prg'] };
+    return (await save({ defaultPath: suggested, filters: [filter] })) ?? null;
+  },
+  async exportEntry(index, path) {
+    await invoke('export_entry', { index, path });
+  },
 };
 
 /**

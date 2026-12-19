@@ -164,3 +164,44 @@ test('AC-203 (RENDER): Show in Hex Viewer asks for the viewer at this entry, whe
   render(EntryMenu, { props });
   expect(await items()).not.toContain('Show in Hex Viewer');
 });
+
+test('AC-231 (RENDER): Export… asks to export this entry, a program or a cartridge', async () => {
+  const onexport = vi.fn();
+  render(EntryMenu, {
+    props: { row: hello, actions: { alignable: false }, onedit: vi.fn(), onrename: vi.fn(), onreplace: vi.fn(), onexport },
+  });
+  await choose(/^export…$/i);
+  expect(onexport).toHaveBeenCalledExactlyOnceWith(0);
+
+  cleanup();
+  const cartridge = vi.fn();
+  render(EntryMenu, {
+    props: {
+      row: { ...hello, kind: 'XB16' },
+      actions: { alignable: true },
+      onedit: vi.fn(),
+      onrename: vi.fn(),
+      onreplace: vi.fn(),
+      onexport: cartridge,
+    },
+  });
+  await choose(/^export…$/i);
+  expect(cartridge).toHaveBeenCalledExactlyOnceWith(0);
+});
+
+test('AC-231 (RENDER): on a view-only cart the menu offers Export… and no edit', async () => {
+  const onedit = vi.fn();
+  render(EntryMenu, {
+    props: {
+      row: hello,
+      actions: { alignable: false },
+      onedit,
+      onrename: vi.fn(),
+      onreplace: vi.fn(),
+      onexport: vi.fn(),
+      onhex: vi.fn(),
+      viewOnly: true,
+    },
+  });
+  expect(await items()).toEqual(['Export…', 'Show in Hex Viewer']);
+});

@@ -76,6 +76,37 @@ rather than blank.
 Loading accepts data sizes of `0x2000` and `0x4000` only; `0x4000` is legal only at `0x8000` and
 fills ROML then ROMH of the same bank (`cart.c:283-300`).
 
+### A cartridge entry as a standalone image
+
+A cartridge entry enters a cart from a `.crt` of its own and can be written back as one. The
+container id picks the family and the packets pick the kind (`cart.c:414-527, 628-800`); the
+entry-type values are in the directory section below.
+
+| Kind                 | CRT ID | EXROM/GAME | Chip type | Packets, in file order                                                    |
+| -------------------- | ------ | ---------- | --------- | ------------------------------------------------------------------------- |
+| 8k                   | 0      | `00 01`    | 0         | bank 0: `0x2000` at `$8000`                                               |
+| 16k                  | 0      | `00 00`    | 0         | bank 0: `0x4000` at `$8000` (ROML then ROMH)                              |
+| Ultimax 8k           | 0      | `01 00`    | 0         | bank 0: `0x2000` at `$E000`                                               |
+| Ultimax 16k          | 0      | `01 00`    | 0         | bank 0: `0x2000` at `$8000`, then `0x2000` at `$E000`                     |
+| Ocean (32/128/256 k) | 5      | `00 00`    | 0         | one `0x2000` per bank, numbered from 0: the ROML run at `$8000`, then the ROMH run at `$A000` |
+| Ocean 512k           | 5      | `00 01`    | 0         | banks 0-63, `0x2000` each at `$8000`                                      |
+| xbank 8k / 16k       | 33     | `00 01` / `00 00` | 2  | per bank from 0: ROML `0x2000` at `$8000` if the ROML run covers it, then ROMH `0x2000` at `$A000` if the ROMH run does |
+| xbank Ultimax        | 33     | `01 00`    | 2         | as xbank, with ROMH at `$E000`                                            |
+
+Reading is wider than this table: a generic kind is told apart by its packets alone and its
+EXROM/GAME are not consulted, an Ocean kind follows its total size, an xbank packet may also be
+`0x4000` at `$8000`, and only for an xbank does the header mode pick the kind. The table is what a
+writer emits, and it is the layout of the `in_*.crt` inputs in `fixtures/` (`make_inputs.py`).
+
+For the generic kinds the header values are the ones the CRT specification gives (VICE manual,
+"The CRT cartridge image format", read 2026-12-19). The same text says emulators use EXROM/GAME
+only for id 0, so the Ocean values are a convention: its Ocean samples carry `00 00`, and it marks
+the 512 KiB variant, whose 64 banks all sit at `$8000`, as the one with a line inactive. An xbank
+image is a container of the EasyFlash tools and no hardware: VICE does not load id 33.
+
+The header name is the entry's name. The hidden flag, the 64 KB alignment request and the
+subdirectory bit belong to the directory entry and have no place in the file.
+
 ## Bank 0 reserved map
 
 Bank 0 ROMH is entirely reserved. Verified by rebuilding the image from a real `.crt` and dumping

@@ -108,6 +108,35 @@ impl Entry {
         }
     }
 
+    /// The entry as a file of its own: a program's `.prg`, load address first, or a cartridge's
+    /// `.crt` (D-081). Only a cartridge can be refused, see [`Cartridge::to_crt`].
+    pub fn to_file(&self) -> Result<Vec<u8>, CartridgeError> {
+        match self {
+            Entry::Program(p) => Ok(p.data.clone()),
+            Entry::Cartridge(c) => c.to_crt(),
+        }
+    }
+
+    /// The name [`Entry::to_file`]'s bytes go under: the stored name, every character a file name
+    /// can't carry on some system written as `_`, plus `.prg` or `.crt`. Shared by the command and
+    /// the app, so both propose the same file.
+    pub fn file_name(&self) -> String {
+        let stem: String = self
+            .name()
+            .chars()
+            .map(|c| match c {
+                '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+                c if c.is_control() => '_',
+                c => c,
+            })
+            .collect();
+        let extension = match self {
+            Entry::Program(_) => "prg",
+            Entry::Cartridge(_) => "crt",
+        };
+        format!("{stem}.{extension}")
+    }
+
     pub fn as_program(&self) -> Option<&Program> {
         match self {
             Entry::Program(p) => Some(p),
