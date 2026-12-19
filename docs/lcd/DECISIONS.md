@@ -8,7 +8,42 @@
 > (in-flight, context freshest), not retroactively at closeout — and keep the alternatives-rejected
 > line honest: the entry is what a future session reasons from when it re-encounters the fork.
 
-<!-- Next id: D-081 -->
+<!-- Next id: D-082 -->
+
+---
+
+## D-081 · 2026-12-19 · Extract reads at the listing's standard, and a cartridge entry leaves as its own `.crt`
+
+- **Context:** extract-entries. The tool put programs and cartridges into a cart and could not
+  give one back. The owner chose, through the question dialog on 2026-12-19: cartridge entries are
+  extracted in the same work-item as programs; `--all` numbers a file name that is already taken
+  instead of refusing; the command and the app's Export… ship together.
+- **Decision:**
+  - Extraction reads through the directory walk `list` uses and does not check the firmware
+    regions. Nothing is rebuilt, so a cart `edit` refuses for its firmware still gives up its
+    entries (D-011). `read::entries` is that walk plus the data each slot points at, and `load`
+    builds from the same vector.
+  - A program comes out as the bytes stored, load address first. A cartridge comes out in the
+    layout the format doc now tabulates per kind ("A cartridge entry as a standalone image"),
+    which is the layout of the `in_*.crt` fixtures, so extracting from a reference cart gives the
+    input back byte for byte.
+  - `Cartridge::to_crt` re-reads what it wrote and refuses an entry whose runs do not come back
+    the same. A directory from another tool can describe a shape no standalone image has.
+  - The file holds name, kind and bank data. Hidden, alignment, metadata and the subdirectory bit
+    stay behind: they are the directory entry's.
+- **Rejected:**
+  - Reading through `load`: it would refuse exactly the carts from other tools that someone wants
+    to take a program out of.
+  - Refusing cartridge entries for now (the first plan): the owner chose to include them.
+  - Refusing an `--all` call on a name clash: the owner chose numbering, at the cost that a
+    rebuild from those files names the later entries differently.
+  - Writing an xbank's two halves as one `0x4000` packet per bank: legal on read, but not what the
+    fixtures hold, and the runs of the two halves need not cover the same banks.
+- **Note:** VICE does not load id 33, so no emulator can confirm an extracted xbank; its evidence
+  is the round trip and the fixtures. The generic kinds can be attached in VICE.
+- **Scope:** `docs/format/easyflash-cart-format.md`; `stidcart-core` `read`, `cartridge`, `crt`;
+  `stidcart-cli`; `gui`
+- **Status:** active
 
 ---
 
