@@ -12,13 +12,16 @@ pub const NAME_LEN: usize = 32;
 
 pub const CARTRIDGE_EASYFLASH: u16 = 32;
 
+/// Chip type 0 is ROM, which a generic or Ocean image carries.
+pub const CHIP_TYPE_ROM: u16 = 0;
 /// Chip type 2 is flash ROM.
-const CHIP_TYPE_FLASH: u16 = 2;
+pub const CHIP_TYPE_FLASH: u16 = 2;
 
 /// Serialize the image. Bank halves that are entirely erased are omitted, so a nearly-empty cart
 /// produces a small file rather than a 1 MB one.
 pub fn write(img: &FlashImage, header_name: &str) -> Vec<u8> {
-    let mut out = header(CARTRIDGE_EASYFLASH, header_name);
+    // EasyFlash images are written in Ultimax mode: EXROM high, GAME low.
+    let mut out = header(CARTRIDGE_EASYFLASH, (1, 0), header_name);
 
     for bank in 0..N_BANKS {
         for (half, addr) in [(Half::RomL, 0x8000u16), (Half::RomH, 0xa000u16)] {
@@ -26,10 +29,27 @@ pub fn write(img: &FlashImage, header_name: &str) -> Vec<u8> {
             if data.iter().all(|&b| b == crate::image::ERASED) {
                 continue;
             }
-            push_chip(&mut out, bank as u16, addr, data);
+            push_chip(&mut out, CHIP_TYPE_FLASH, bank as u16, addr, data);
         }
     }
 
+    out
+}
+
+/// Serialize any cartridge image from its header fields and its packets as `(bank, load address,
+/// data)`, in the order given. What the fields have to be for a given kind is the caller's
+/// business (the format doc's "A cartridge entry as a standalone image").
+pub fn write_packets(
+    id: u16,
+    exrom_game: (u8, u8),
+    name: &str,
+    chip_type: u16,
+    packets: &[(u16, u16, &[u8])],
+) -> Vec<u8> {
+    let mut out = header(id, exrom_game, name);
+    for &(bank, addr, data) in packets {
+        push_chip(&mut out, chip_type, bank, addr, data);
+    }
     out
 }
 
@@ -196,16 +216,15 @@ pub fn parse(bytes: &[u8]) -> Result<Container, ReadError> {
     })
 }
 
-fn header(id: u16, name: &str) -> Vec<u8> {
+fn header(id: u16, (exrom, game): (u8, u8), name: &str) -> Vec<u8> {
     let mut h = vec![0u8; HEADER_LEN];
     h[..16].copy_from_slice(MAGIC);
     h[0x10..0x14].copy_from_slice(&(HEADER_LEN as u32).to_be_bytes());
     // Version 1.0.
     h[0x14] = 0x01;
     h[0x16..0x18].copy_from_slice(&id.to_be_bytes());
-    // EasyFlash images are written in Ultimax mode: EXROM high, GAME low.
-    h[0x18] = 1;
-    h[0x19] = 0;
+    h[0x18] = exrom;
+    h[0x19] = game;
 
     let name = name.as_bytes();
     let n = name.len().min(NAME_LEN);
@@ -214,11 +233,11 @@ fn header(id: u16, name: &str) -> Vec<u8> {
     h
 }
 
-fn push_chip(out: &mut Vec<u8>, bank: u16, addr: u16, data: &[u8]) {
+fn push_chip(out: &mut Vec<u8>, chip_type: u16, bank: u16, addr: u16, data: &[u8]) {
     let total = (data.len() + 16) as u32;
     out.extend_from_slice(b"CHIP");
     out.extend_from_slice(&total.to_be_bytes());
-    out.extend_from_slice(&CHIP_TYPE_FLASH.to_be_bytes());
+    out.extend_from_slice(&chip_type.to_be_bytes());
     out.extend_from_slice(&bank.to_be_bytes());
     out.extend_from_slice(&addr.to_be_bytes());
     out.extend_from_slice(&(data.len() as u16).to_be_bytes());
@@ -302,10 +321,10 @@ mod tests {
     fn a_packet_spanning_both_halves_of_one_bank_is_accepted() {
         // The format permits a 16 KB packet at $8000 covering ROML then ROMH. Nothing this tool
         // writes uses that form, but images from elsewhere do.
-        let mut bytes = header(CARTRIDGE_EASYFLASH, "x");
+        let mut bytes = header(CARTRIDGE_EASYFLASH, (1, 0), "x");
         let mut data = vec![0x11u8; BANK_SIZE];
         data.extend_from_slice(&[0x22u8; BANK_SIZE]);
-        push_chip(&mut bytes, 7, 0x8000, &data);
+        push_chip(&mut bytes, CHIP_TYPE_FLASH, 7, 0x8000, &data);
 
         let back = parse(&bytes).expect("the wide form is legal at $8000");
         assert_eq!(back.image.bank(7, Half::RomL), [0x11; BANK_SIZE]);
@@ -314,8 +333,14 @@ mod tests {
 
     #[test]
     fn a_wide_packet_anywhere_but_8000_is_refused() {
-        let mut bytes = header(CARTRIDGE_EASYFLASH, "x");
-        push_chip(&mut bytes, 7, 0xa000, &vec![0u8; 2 * BANK_SIZE]);
+        let mut bytes = header(CARTRIDGE_EASYFLASH, (1, 0), "x");
+        push_chip(
+            &mut bytes,
+            CHIP_TYPE_FLASH,
+            7,
+            0xa000,
+            &vec![0u8; 2 * BANK_SIZE],
+        );
         assert!(matches!(
             parse(&bytes),
             Err(ReadError::BadPacket {

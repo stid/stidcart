@@ -33,7 +33,7 @@ use crate::menu::{Menu, Recognised};
 use crate::meta::{self, Decoded, KeptMeta, Meta};
 use crate::place::Placer;
 use crate::reserved::Mode;
-use crate::{crt, reserved, CartBuilder, Program};
+use crate::{crt, reserved, CartBuilder, Entry, Program};
 
 /// Why a container's packet was rejected.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -471,6 +471,48 @@ pub fn inspect(bytes: &[u8]) -> Result<CartInfo, ReadError> {
     read_directory(&crt::parse(bytes)?)
 }
 
+/// Every entry with the data its slot points at and the metadata attached to it, in directory
+/// order: what [`load`] builds from, read at [`inspect`]'s standard (D-081).
+///
+/// The firmware regions are not checked, because nothing is rebuilt: a cart `load` refuses for
+/// them still gives up its entries. The metadata entry is not one of them.
+pub fn entries(bytes: &[u8]) -> Result<Vec<Entry>, ReadError> {
+    let container = crt::parse(bytes)?;
+    let info = read_directory(&container)?;
+    Ok(collect(&container, &info))
+}
+
+fn collect(container: &crt::Container, info: &CartInfo) -> Vec<Entry> {
+    info.entries
+        .iter()
+        .zip(&info.metas)
+        .map(|(entry, meta)| {
+            let (bank, offset, size) = (
+                entry.bank as usize,
+                entry.offset as usize,
+                entry.size as usize,
+            );
+            let mut out: Entry = match entry.kind {
+                EntryType::Prg => {
+                    let data = container.image.read_program(bank, offset, size);
+                    Program::new(&entry.name, data)
+                        .with_hidden(entry.hidden)
+                        .into()
+                }
+                EntryType::PrgRomL | EntryType::PrgRomH => {
+                    let data = container.image.read_confined(bank, offset, size);
+                    Program::new(&entry.name, data)
+                        .with_hidden(entry.hidden)
+                        .into()
+                }
+                _ => Cartridge::read_from(&container.image, entry).into(),
+            };
+            *out.meta_mut() = meta.clone();
+            out
+        })
+        .collect()
+}
+
 /// Load a `.crt` image into the description that would produce it.
 ///
 /// Stricter than [`inspect`] by exactly the rebuild preconditions: the reserved regions must hold
@@ -501,24 +543,11 @@ fn load_inner(bytes: &[u8], replacing: Option<Menu>) -> Result<CartBuilder, Read
         .with_menu(menu);
     builder.set_folders_loaded(info.folders.clone());
 
-    for (entry, meta) in info.entries.iter().zip(info.metas) {
-        let (bank, offset, size) = (
-            entry.bank as usize,
-            entry.offset as usize,
-            entry.size as usize,
-        );
-        match entry.kind {
-            EntryType::Prg => {
-                let data = container.image.read_program(bank, offset, size);
-                builder.push(Program::new(&entry.name, data).with_hidden(entry.hidden));
-            }
-            EntryType::PrgRomL | EntryType::PrgRomH => {
-                let data = container.image.read_confined(bank, offset, size);
-                builder.push(Program::new(&entry.name, data).with_hidden(entry.hidden));
-            }
-            _ => builder.push(Cartridge::read_from(&container.image, entry)),
-        }
-        // Carried as the hidden flag is (AC-29): the records attached in the walk.
+    for mut entry in collect(&container, &info) {
+        // Set after the push, as the hidden flag is carried (AC-29): `push` would add a folder the
+        // stored folder list lacks, and a load keeps that list as stored.
+        let meta = std::mem::take(entry.meta_mut());
+        builder.push(entry);
         let last = builder.entries().len() - 1;
         *builder.entry_meta_mut(last) = meta;
     }

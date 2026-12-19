@@ -123,6 +123,95 @@ impl Cartridge {
         })
     }
 
+    /// Write the cartridge as a `.crt` of its own, the inverse of [`Cartridge::from_crt`], in the
+    /// layout the format doc tabulates per kind (D-081). The name goes into the header; the
+    /// hidden flag, the alignment request, the subdirectory bit and the metadata are the
+    /// directory entry's and are not in the file.
+    ///
+    /// A directory can describe runs no standalone image of the kind has (a 24-bank Ocean cart,
+    /// say), so what was written is read back, and an entry that does not come back with the same
+    /// kind and runs is refused.
+    pub fn to_crt(&self) -> Result<Vec<u8>, CartridgeError> {
+        use EntryType::*;
+        const SHAPE: &str = "the entry's banks describe no standalone image of its kind";
+        let (l, h) = self.banks();
+        let generic_shape = match self.kind {
+            K8 => Some((1, 0)),
+            K16 | Ultimax16 => Some((1, 1)),
+            Ultimax8 => Some((0, 1)),
+            _ => None,
+        };
+        if generic_shape.is_some_and(|shape| shape != (l, h)) {
+            return Err(geometry(SHAPE));
+        }
+
+        let both;
+        let mut packets: Vec<(u16, u16, &[u8])> = Vec::new();
+        let (id, exrom_game, chip_type) = match self.kind {
+            K8 => {
+                packets.push((0, 0x8000, &self.roml));
+                (ID_GENERIC, (0, 1), crt::CHIP_TYPE_ROM)
+            }
+            K16 => {
+                both = [self.roml.as_slice(), self.romh.as_slice()].concat();
+                packets.push((0, 0x8000, &both));
+                (ID_GENERIC, (0, 0), crt::CHIP_TYPE_ROM)
+            }
+            Ultimax8 | Ultimax16 => {
+                if l == 1 {
+                    packets.push((0, 0x8000, &self.roml));
+                }
+                packets.push((0, 0xe000, &self.romh));
+                (ID_GENERIC, (1, 0), crt::CHIP_TYPE_ROM)
+            }
+            Ocean | Ocean512 => {
+                let roml = self.roml.chunks(BANK_SIZE).map(|d| (0x8000, d));
+                let romh = self.romh.chunks(BANK_SIZE).map(|d| (0xa000, d));
+                for (bank, (addr, data)) in roml.chain(romh).enumerate() {
+                    packets.push((bank as u16, addr, data));
+                }
+                let game = u8::from(self.kind == Ocean512);
+                (ID_OCEAN, (0, game), crt::CHIP_TYPE_ROM)
+            }
+            Xbank8 | Xbank16 | XbankUltimax => {
+                let (l_at, h_at) = (self.roml_at as usize, self.romh_at as usize);
+                let romh_addr = if self.kind == XbankUltimax {
+                    0xe000
+                } else {
+                    0xa000
+                };
+                for bank in 0..(l_at + l).max(h_at + h) {
+                    if (l_at..l_at + l).contains(&bank) {
+                        let at = (bank - l_at) * BANK_SIZE;
+                        packets.push((bank as u16, 0x8000, &self.roml[at..at + BANK_SIZE]));
+                    }
+                    if (h_at..h_at + h).contains(&bank) {
+                        let at = (bank - h_at) * BANK_SIZE;
+                        packets.push((bank as u16, romh_addr, &self.romh[at..at + BANK_SIZE]));
+                    }
+                }
+                let exrom_game = match self.kind {
+                    Xbank8 => (0, 1),
+                    Xbank16 => (0, 0),
+                    _ => (1, 0),
+                };
+                (ID_XBANK, exrom_game, crt::CHIP_TYPE_FLASH)
+            }
+            _ => return Err(geometry("not a cartridge kind")),
+        };
+
+        let out = crt::write_packets(id, exrom_game, &self.name, chip_type, &packets);
+        let back = Cartridge::from_crt(&out)?;
+        let same = back.kind == self.kind
+            && back.roml == self.roml
+            && back.romh == self.romh
+            && (back.roml_at, back.romh_at) == (self.roml_at, self.romh_at);
+        if !same {
+            return Err(geometry(SHAPE));
+        }
+        Ok(out)
+    }
+
     pub fn with_name(mut self, name: &str) -> Self {
         self.name = name.to_string();
         self
