@@ -602,15 +602,11 @@ fn extract(args: &[String]) -> Result<(), String> {
     let entries = read::entries(&bytes).map_err(|e| e.to_string())?;
     let held = entries.len();
     let file = |index: usize| -> Result<(String, Vec<u8>), String> {
-        let (extension, data) = match &entries[index] {
-            Entry::Program(p) => ("prg", p.data.clone()),
-            Entry::Cartridge(c) => (
-                "crt",
-                c.to_crt()
-                    .map_err(|e| format!("entry {index} '{}': {e}", c.name))?,
-            ),
-        };
-        Ok((file_name(entries[index].name(), extension), data))
+        let entry = &entries[index];
+        let data = entry
+            .to_file()
+            .map_err(|e| format!("entry {index} '{}': {e}", entry.name()))?;
+        Ok((entry.file_name(), data))
     };
 
     let files: Vec<(String, Vec<u8>)> = match (at, all) {
@@ -645,20 +641,6 @@ fn extract(args: &[String]) -> Result<(), String> {
         eprintln!("wrote {path}");
     }
     Ok(())
-}
-
-/// A file name for an entry: its stored name, with every character a file name can't carry on
-/// some system this runs on written as `_`, plus the extension.
-fn file_name(entry: &str, extension: &str) -> String {
-    let stem: String = entry
-        .chars()
-        .map(|c| match c {
-            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
-            c if c.is_control() => '_',
-            c => c,
-        })
-        .collect();
-    format!("{stem}.{extension}")
 }
 
 /// `name`, or `name` with `-2`, `-3`, ... before its extension: the first that is not in `taken`,

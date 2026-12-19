@@ -184,3 +184,13 @@ fn a_shape_no_standalone_image_has_is_refused() {
     let c = ocean(16, 8);
     assert!(matches!(c.to_crt(), Err(CartridgeError::Geometry { .. })));
 }
+
+#[test]
+fn a_file_name_is_the_stored_name_with_what_no_file_name_carries_replaced() {
+    use stidcart_core::Program;
+    let name = |n: &str| Entry::from(Program::new(n, vec![1, 8])).file_name();
+    assert_eq!(name("Hello World"), "Hello World.prg");
+    assert_eq!(name("a/b\\c:d*e?f\"g<h>i|j"), "a_b_c_d_e_f_g_h_i_j.prg");
+    let cart = Cartridge::from_crt(&fixture("in_8k.crt")).unwrap();
+    assert_eq!(Entry::from(cart).file_name(), "in_8k.crt");
+}
