@@ -232,6 +232,26 @@ fn save_document_as(
     with_doc(&app, &state, |d| d.save_as(Path::new(&path)))
 }
 
+/// The file name the save dialog proposes for exporting the entry at `index`.
+#[tauri::command]
+fn export_name(index: usize, state: State<AppState>) -> Result<String, String> {
+    let guard = state.doc();
+    guard
+        .as_ref()
+        .ok_or("no cartridge is open")?
+        .export_name(index)
+}
+
+/// Write the entry at `index` to `path` as the file `extract` writes. The cart is not changed.
+#[tauri::command]
+fn export_entry(index: usize, path: String, state: State<AppState>) -> Result<(), String> {
+    let guard = state.doc();
+    guard
+        .as_ref()
+        .ok_or("no cartridge is open")?
+        .export(index, Path::new(&path))
+}
+
 /// The hex window's description of the open cart, at the step the editor is on.
 #[tauri::command]
 fn hex_info(state: State<AppState>) -> Result<HexInfoDto, String> {
@@ -336,6 +356,8 @@ pub fn run() {
             redo,
             save_document,
             save_document_as,
+            export_name,
+            export_entry,
             hex_info,
             hex_lines,
             hex_entry_lines,

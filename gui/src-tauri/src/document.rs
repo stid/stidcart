@@ -364,6 +364,35 @@ impl Document {
         Ok(())
     }
 
+    /// The entry at `index` of the step the editor is on, as a file of its own (D-081). Read as
+    /// `extract` reads, so a view-only cart gives up its entries too.
+    fn entry(&self, index: usize) -> Result<Entry, String> {
+        let mut entries = read::entries(self.bytes()).map_err(|e| e.to_string())?;
+        let held = entries.len();
+        if index >= held {
+            return Err(format!(
+                "no entry at index {index}; the cartridge holds {held} {}",
+                if held == 1 { "entry" } else { "entries" }
+            ));
+        }
+        Ok(entries.swap_remove(index))
+    }
+
+    /// The file name `extract` would give the entry at `index`, for the save dialog to propose.
+    pub fn export_name(&self, index: usize) -> Result<String, String> {
+        Ok(self.entry(index)?.file_name())
+    }
+
+    /// Write the entry at `index` to `path`: the bytes `extract` writes for this cart once saved.
+    /// The document is not changed.
+    pub fn export(&self, index: usize, path: &Path) -> Result<(), String> {
+        let entry = self.entry(index)?;
+        let data = entry
+            .to_file()
+            .map_err(|e| format!("entry {index} '{}': {e}", entry.name()))?;
+        write_replacing(path, &data)
+    }
+
     fn current(&self) -> &Snapshot {
         &self.history[self.at]
     }
