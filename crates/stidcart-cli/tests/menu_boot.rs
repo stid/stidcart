@@ -299,6 +299,57 @@ fn every_marker_cart_runs_on_its_own() {
     }
 }
 
+/// Evidence for D-081 that the fixtures can't give: a generic cartridge taken back out of a cart
+/// with `extract` is a file the emulator attaches and runs. It is also the file that went in. The
+/// xbank kinds have no such check, since VICE attaches no stand-alone xbank image.
+#[test]
+fn an_extracted_generic_cartridge_runs_on_its_own() {
+    if !vice::require_cart_tool("x64sc") {
+        eprintln!("extracted cartridge: skipping");
+        return;
+    }
+    let generic = [
+        CartKind::K8,
+        CartKind::K16,
+        CartKind::Ultimax8,
+        CartKind::Ultimax16,
+    ];
+    for kind in generic {
+        let dir = scratch(&format!("extracted-{}", kind.name()));
+        let m = markers::cart(kind, "EXTRACTED RAN");
+        let input = write(&dir, &format!("{}.crt", kind.name()), &m.bytes);
+        let cart = build(&dir, "carts", &[], &[fixtures().join("hello.prg"), input]);
+
+        let extracted = dir.join("extracted.crt");
+        let out = Command::new(env!("CARGO_BIN_EXE_stidcart"))
+            .arg("extract")
+            .arg(&cart)
+            .args(["1", "-o"])
+            .arg(&extracted)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "extract failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(
+            std::fs::read(&extracted).unwrap() == m.bytes,
+            "the extracted {} cartridge is not the file that went in",
+            kind.name()
+        );
+
+        let steps = [Step::Break(Target::Addr(m.spin)), screen()];
+        let dumps = vice::boot(&dir, &extracted, &steps).unwrap_or_else(|| {
+            panic!(
+                "the extracted {} cartridge never reached its spin address",
+                kind.name()
+            )
+        });
+        assert_marker(&dumps[0], &m);
+    }
+}
+
 /// BASIC's main input loop, which a cold start reaches after printing `READY.`.
 const BASIC_MAIN: u16 = 0xa480;
 

@@ -40,7 +40,8 @@
   - Writing an xbank's two halves as one `0x4000` packet per bank: legal on read, but not what the
     fixtures hold, and the runs of the two halves need not cover the same banks.
 - **Note:** VICE does not load id 33, so no emulator can confirm an extracted xbank; its evidence
-  is the round trip and the fixtures. The generic kinds can be attached in VICE.
+  is the round trip and the fixtures. The four generic kinds are attached and run in VICE by
+  `an_extracted_generic_cartridge_runs_on_its_own`, which joins the cart set of D-071: 18 boots.
 - **Scope:** `docs/format/easyflash-cart-format.md`; `stidcart-core` `read`, `cartridge`, `crt`;
   `stidcart-cli`; `gui`
 - **Status:** active

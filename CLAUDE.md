@@ -39,7 +39,7 @@ the same script, `docs/lcd/ci/scope.sh`:
 |---|---|---|---|
 | Prose, `docs/`, `.claude/`, `scripts/`, `release.yml`, `tap.yml`, `dependabot.yml` | no | none | no |
 | `menu/` | yes | full | no |
-| `crates/` sources, `firmware/`, `Cargo.*`, the toolchain pin | yes | cart, the 17 boots that depend on what the builder writes | yes |
+| `crates/` sources, `firmware/`, `Cargo.*`, the toolchain pin | yes | cart, the 18 boots that depend on what the builder writes | yes |
 | A root test or `fixtures/` | yes | none; full for a boot test or `tests/support/` | no |
 | `gui/` | no | none | yes |
 | `ci.yml`, `docs/lcd/ci/`, a path no rule names | yes | full | yes |

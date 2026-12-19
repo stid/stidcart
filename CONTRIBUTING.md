@@ -64,7 +64,7 @@ docs/lcd/ci/gate.sh --all        # everything
 ```
 
 That is the gate, and CI runs the same one. It runs only the test groups your change can affect:
-nothing for prose, every emulator boot and no desktop app for `menu/`, a set of 17 boots and the
+nothing for prose, every emulator boot and no desktop app for `menu/`, a set of 18 boots and the
 app for the Rust sources, the app alone for `gui/`. `docs/lcd/ci/scope.sh` holds the rules, and a
 path it does not know runs everything. In full, the root half is
 
