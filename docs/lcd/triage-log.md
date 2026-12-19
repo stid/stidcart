@@ -93,3 +93,4 @@
 2026-11-22 · linux-arm64-release · 3 signals · Standard · hard:no · risk:no
 2026-11-22 · linux-arm64-release · closeout · Standard · audit: n/a (no surface declared) · re-routes: 0 · interventions: 0
 2026-12-19 · extract-entries · 5 signals · Standard · hard:no · risk:no
+2026-12-19 · extract-entries · closeout · Standard · audit: PASS (test-presence) · re-routes: 0 · interventions: 0 (scope widened by the owner's answers before build)

@@ -4,21 +4,23 @@
 ## NOW
 - **Lane:** Standard
 - **Goal:** An entry can be taken out of a cart as the file that went in, a program as a `.prg` and a cartridge as a standalone `.crt`: `stidcart extract` on the command line, Export… in the app.
-- **Next action:** S1, the format doc's section on a standalone cartridge image and D-081
+- **Next action:** live check of the app's Export… (needs the owner's hands off the Mac), then open the PR
 - **Branch:** feat/extract-entries  ·  **Updated:** 2026-12-19
 
 ## STEPS
 - [x] S0 — triage, plan, the owner's three scope answers, AC-223..AC-231 claimed
-- [ ] S1 — `docs/format/easyflash-cart-format.md`: what a standalone image of each of the nine kinds holds (id, EXROM/GAME, chip type, packet addresses and order), from the existing derivation rules and `fixtures/make_inputs.py`; log D-081  ← next
-- [ ] S2 — core, test first (`crates/stidcart-core/tests/extract.rs`): `read::entries(bytes) -> Result<Vec<Entry>, ReadError>`, the loop now inside `load_inner` moved out and used by both, with no firmware check of its own
-- [ ] S3 — core, test first (same file): `Cartridge::to_crt()`, the inverse of `from_crt`, plus the packet writer it needs in `crt.rs`
-- [ ] S4 — CLI, tests first (`crates/stidcart-cli/tests/extract.rs`): `extract CART N [-o FILE]`, AC-223..AC-227
-- [ ] S5 — CLI, tests first: `extract CART --all DIR`, AC-228, AC-229
-- [ ] S6 — usage text, `docs/guide/cli.md`, README command table
-- [ ] S7 — GUI Rust, test first (`gui/src-tauri/tests/export.rs`): `export_entry(index, path)` writing the entry of the step the editor is on, AC-230
-- [ ] S8 — GUI frontend, test first (`EntryMenu.test.ts`): Export… on every entry's menu, a save dialog proposing the name and extension, AC-231; `docs/guide/app.md`
-- [ ] S9 — evidence beyond the fixtures: an extracted cartridge attached in VICE (`-cartcrt`), see Notes; live check of the app; `gate.sh origin/main`; `/lcd:audit extract-entries`
-- [ ] S10 — closeout: fold into SPEC.md, PR
+- [x] S1 — `docs/format/easyflash-cart-format.md`: what a standalone image of each of the nine kinds holds (id, EXROM/GAME, chip type, packet addresses and order), from the existing derivation rules and `fixtures/make_inputs.py`; log D-081
+- [x] S2 — core, test first (`crates/stidcart-core/tests/extract.rs`): `read::entries(bytes) -> Result<Vec<Entry>, ReadError>`, the loop now inside `load_inner` moved out and used by both, with no firmware check of its own
+- [x] S3 — core, test first (same file): `Cartridge::to_crt()`, the inverse of `from_crt`, plus the packet writer it needs in `crt.rs`
+- [x] S4 — CLI, tests first (`crates/stidcart-cli/tests/extract.rs`): `extract CART N [-o FILE]`, AC-223..AC-227
+- [x] S5 — CLI, tests first: `extract CART --all DIR`, AC-228, AC-229
+- [x] S6 — usage text, `docs/guide/cli.md`, README command table
+- [x] S7 — GUI Rust, test first (`gui/src-tauri/tests/export.rs`): `export_entry(index, path)` writing the entry of the step the editor is on, AC-230
+- [x] S8 — GUI frontend, test first (`EntryMenu.test.ts`): Export… on every entry's menu, a save dialog proposing the name and extension, AC-231; `docs/guide/app.md`
+- [x] S9a — an extracted generic cartridge attached and run in VICE (`menu_boot.rs`); `gate.sh --all` green; audit PASS (test-presence)
+- [ ] S9b — live check of the app: Export… on an editable cart and on a view-only one  ← next
+- [x] S10a — closeout line, fold into SPEC.md
+- [ ] S10b — PR
 
 ## DECISIONS (this work-item)
 - The owner's choices, 2026-12-19, through the question dialog: cartridge entries are extracted in this work-item, not refused; `--all` numbers a clashing file name instead of refusing; the command and the app's Export… ship together.
@@ -28,7 +30,7 @@
 - An extracted `.crt` carries what `from_crt` reads and no more: name, kind, the two bank runs. Hidden, alignment, metadata and the subdirectory bit belong to the directory entry and are not in the file.
 
 ## OPEN QUESTIONS
-- none blocking. To settle in S1 from the format doc, not by guess: EXROM/GAME for the 32, 128 and 256 KiB Ocean sizes, and whether an xbank is written one half per packet or both halves in one.
+- none. Settled in S1 (format doc, D-081): Ocean writes `00 00`, Ocean 512k `00 01`; an xbank is one half per packet.
 
 ## EDIT BOUNDARY (paths this work may touch)
 - `docs/format/easyflash-cart-format.md`
@@ -38,7 +40,13 @@
 - `crates/stidcart-core/tests/extract.rs`
 - `crates/stidcart-cli/src/lib.rs`
 - `crates/stidcart-cli/tests/extract.rs`
-- `crates/stidcart-cli/tests/boot.rs`
+- `crates/stidcart-cli/tests/menu_boot.rs`
+- `crates/stidcart-core/src/lib.rs`
+- `gui/src/lib/viewer.svelte.ts`
+- `gui/src/lib/viewer.test.ts`
+- `gui/src/App.test.ts`
+- `CLAUDE.md`
+- `CONTRIBUTING.md`
 - `gui/src-tauri/src/lib.rs`
 - `gui/src-tauri/src/document.rs`
 - `gui/src-tauri/tests/export.rs`
@@ -94,3 +102,10 @@
 ## LOG (append-only; not read on resume)
 
 - 2026-12-19 — triage → Standard (5 signals). Plan written with programs only; the owner chose to include cartridge entries, to number clashing names and to ship the app's Export… with the command. Plan rewritten: S1 and S3 added, ACs renumbered to AC-223..AC-231.
+- 2026-12-19 — S1: format doc section "A cartridge entry as a standalone image" and D-081. VICE's manual (read the same day) gives the generic header values and says VICE loads no id 33 image, so an xbank has no emulator check.
+- 2026-12-19 — S2, S3: `read::entries`, `Cartridge::to_crt`, `crt::write_packets`. Two fixtures name an entry differently from its input (`cxb16a` "aligned", `cxb16sub` "hello2"); the core test maps them.
+- 2026-12-19 — S4..S6: `extract` and `--all`, guide and README. The path is reported on stderr as `wrote PATH`, the wording `build` and `edit` use.
+- 2026-12-19 — S7, S8: refinement: the file name and file bytes moved into the core (`Entry::file_name`, `Entry::to_file`) so the app does not copy the command's rule. A view-only cart had no entry menu at all, so its rows got a right-click menu with Export… and Show in Hex Viewer; without it AC-230's view-only export could not be reached from the window.
+- 2026-12-19 — S9a: the boot went into `menu_boot.rs`, where the marker carts and helpers are, not `boot.rs`. The cart set is 18 boots (CLAUDE.md, CONTRIBUTING.md).
+- 2026-12-19 — audit: PASS (test-presence). `gate.sh --all` green. Closeout check: ACs unchanged since approval; files outside the first boundary were `CONTRIBUTING.md`, `menu_boot.rs`, `stidcart-core/src/lib.rs`, `App.test.ts`, `viewer.svelte.ts`, `viewer.test.ts`, each explained above and now listed in the boundary.
+- 2026-12-19 — reconciled: folded AC-223..AC-229 → SPEC.md/CLI, AC-230..AC-231 → SPEC.md/RENDER, one row → SPEC.md/Internal.
