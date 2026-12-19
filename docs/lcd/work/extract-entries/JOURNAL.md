@@ -4,7 +4,7 @@
 ## NOW
 - **Lane:** Standard
 - **Goal:** An entry can be taken out of a cart as the file that went in, a program as a `.prg` and a cartridge as a standalone `.crt`: `stidcart extract` on the command line, Export… in the app.
-- **Next action:** live check of the app's Export… (needs the owner's hands off the Mac), then open the PR
+- **Next action:** done; PR #124 waits for the owner's review and merge
 - **Branch:** feat/extract-entries  ·  **Updated:** 2026-12-19
 
 ## STEPS
@@ -18,9 +18,9 @@
 - [x] S7 — GUI Rust, test first (`gui/src-tauri/tests/export.rs`): `export_entry(index, path)` writing the entry of the step the editor is on, AC-230
 - [x] S8 — GUI frontend, test first (`EntryMenu.test.ts`): Export… on every entry's menu, a save dialog proposing the name and extension, AC-231; `docs/guide/app.md`
 - [x] S9a — an extracted generic cartridge attached and run in VICE (`menu_boot.rs`); `gate.sh --all` green; audit PASS (test-presence)
-- [ ] S9b — live check of the app: Export… on an editable cart and on a view-only one  ← next
+- [x] S9b — live check of the app: Export… on an editable cart and on a view-only one
 - [x] S10a — closeout line, fold into SPEC.md
-- [ ] S10b — PR
+- [x] S10b — PR #124
 
 ## DECISIONS (this work-item)
 - The owner's choices, 2026-12-19, through the question dialog: cartridge entries are extracted in this work-item, not refused; `--all` numbers a clashing file name instead of refusing; the command and the app's Export… ship together.
@@ -109,3 +109,4 @@
 - 2026-12-19 — S9a: the boot went into `menu_boot.rs`, where the marker carts and helpers are, not `boot.rs`. The cart set is 18 boots (CLAUDE.md, CONTRIBUTING.md).
 - 2026-12-19 — audit: PASS (test-presence). `gate.sh --all` green. Closeout check: ACs unchanged since approval; files outside the first boundary were `CONTRIBUTING.md`, `menu_boot.rs`, `stidcart-core/src/lib.rs`, `App.test.ts`, `viewer.svelte.ts`, `viewer.test.ts`, each explained above and now listed in the boundary.
 - 2026-12-19 — reconciled: folded AC-223..AC-229 → SPEC.md/CLI, AC-230..AC-231 → SPEC.md/RENDER, one row → SPEC.md/Internal.
+- 2026-12-19 — S9b: live check in the dev build on macOS. Editable cart (a copy of `c8k.crt`): the entry menu shows Export… above Show in Hex Viewer, the dialog proposes `in_8k.crt`, the written file is byte-identical to `fixtures/in_8k.crt`, and the window stays unedited. View-only cart (`two.crt` with 32 EAPI bytes zeroed): the row's right-click menu holds Export… and Show in Hex Viewer only, the written `ramp.prg` is byte-identical to the fixture, and the cart file is unchanged. PR #124 opened.
