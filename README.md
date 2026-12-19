@@ -83,9 +83,11 @@ as `my.crt`. Click an entry to give it a title, year, author and note, or drag i
 stidcart build -e "my easyflash" -o my.crt game.prg demo.prg tool.crt
 stidcart list my.crt
 stidcart edit my.crt --add another.prg --folder 0 Games
+stidcart extract my.crt 0
 ```
 
-`build` makes the image, `list` shows what is on it, and `edit` changes it in place.
+`build` makes the image, `list` shows what is on it, `edit` changes it in place, and `extract`
+writes an entry back out as a file.
 
 ### Onto the cartridge
 

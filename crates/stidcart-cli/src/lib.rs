@@ -20,6 +20,8 @@ const USAGE: &str = "\
 usage: stidcart build [-e NAME] [--menu MENU] [--hide INPUT]... [--align INPUT]... -o OUTPUT INPUT...
        stidcart list [--bytes] CART.crt
        stidcart edit CART.crt [-o OUTPUT] [OPERATION]...
+       stidcart extract CART.crt N [-o FILE]
+       stidcart extract CART.crt --all DIR
        stidcart --version
 
   build           create a cartridge image from programs and cartridge images
@@ -34,6 +36,12 @@ usage: stidcart build [-e NAME] [--menu MENU] [--hide INPUT]... [--align INPUT].
   list            show what a cartridge image contains, sizes in bytes, KB or MB
   --bytes         give every size and the free space as exact byte counts
   CART.crt        the image to read
+
+  extract         write an entry out as a file: a program as a .prg, a cartridge as a .crt
+  N               the entry's index, as `list` prints it
+  -o FILE         where to write it (default: the entry's name plus .prg or .crt, here)
+  --all DIR       write every entry into DIR, created if missing; a file name already
+                  taken gets -2, -3, ... before the extension
 
   edit            change an existing image, writing over it unless -o is given
   -o OUTPUT       write the result here and leave CART.crt untouched
@@ -79,6 +87,7 @@ pub fn run(args: &[String]) -> Result<Option<String>, String> {
         "build" => build(&args[1..]),
         "list" => list(&args[1..]).map(|()| None),
         "edit" => edit(&args[1..]),
+        "extract" => extract(&args[1..]).map(|()| None),
         "--version" => {
             println!("stidcart {}", env!("CARGO_PKG_VERSION"));
             Ok(None)
@@ -552,6 +561,117 @@ fn list(args: &[String]) -> Result<(), String> {
     let listing = listing::describe(&bytes).map_err(|e| e.to_string())?;
     print!("{}", render(&listing, exact));
     Ok(())
+}
+
+/// Write entries out as the files they were built from (D-081): a program as its `.prg`, a
+/// cartridge as a `.crt` of its own.
+///
+/// Read as [`list`] reads, without the firmware check `edit` needs, because nothing is rebuilt.
+/// Every file's bytes are worked out before the first is written, so a refusal writes nothing.
+fn extract(args: &[String]) -> Result<(), String> {
+    let mut cart: Option<&str> = None;
+    let mut at: Option<&String> = None;
+    let mut output: Option<&String> = None;
+    let mut all: Option<&String> = None;
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "-h" | "--help" => return Err(USAGE.to_string()),
+            "-o" => output = Some(it.next().ok_or("-o needs a file name")?),
+            "--all" => all = Some(it.next().ok_or("--all needs a directory")?),
+            other if other.starts_with('-') => return Err(format!("unknown option '{other}'")),
+            other if cart.is_none() => cart = Some(other),
+            _ if at.is_none() => at = Some(arg),
+            other => {
+                return Err(format!(
+                    "extract takes one entry index; also given '{other}'"
+                ))
+            }
+        }
+    }
+    let cart = cart.ok_or_else(|| format!("no cartridge image given\n{USAGE}"))?;
+    if all.is_some() && (at.is_some() || output.is_some()) {
+        return Err("--all writes every entry; it takes no entry index and no -o".to_string());
+    }
+    let at = match all {
+        Some(_) => None,
+        None => Some(index(at, "extract")?),
+    };
+
+    let bytes = std::fs::read(cart).map_err(|e| format!("reading '{cart}': {e}"))?;
+    let entries = read::entries(&bytes).map_err(|e| e.to_string())?;
+    let held = entries.len();
+    let file = |index: usize| -> Result<(String, Vec<u8>), String> {
+        let (extension, data) = match &entries[index] {
+            Entry::Program(p) => ("prg", p.data.clone()),
+            Entry::Cartridge(c) => (
+                "crt",
+                c.to_crt()
+                    .map_err(|e| format!("entry {index} '{}': {e}", c.name))?,
+            ),
+        };
+        Ok((file_name(entries[index].name(), extension), data))
+    };
+
+    let files: Vec<(String, Vec<u8>)> = match (at, all) {
+        (Some(at), _) => {
+            if at >= held {
+                return Err(format!(
+                    "no entry at index {at}; the cartridge holds {held} {}",
+                    if held == 1 { "entry" } else { "entries" }
+                ));
+            }
+            let (name, data) = file(at)?;
+            vec![(output.cloned().unwrap_or(name), data)]
+        }
+        (None, Some(dir)) => {
+            let mut taken: Vec<String> = Vec::new();
+            let mut files = Vec::new();
+            for index in 0..held {
+                let (name, data) = file(index)?;
+                let name = untaken(&name, &taken);
+                taken.push(name.to_lowercase());
+                let path = Path::new(dir).join(&name);
+                files.push((path.to_string_lossy().into_owned(), data));
+            }
+            std::fs::create_dir_all(dir).map_err(|e| format!("creating '{dir}': {e}"))?;
+            files
+        }
+        (None, None) => unreachable!("an index is required without --all"),
+    };
+
+    for (path, data) in &files {
+        write_replacing(path, data)?;
+        eprintln!("wrote {path}");
+    }
+    Ok(())
+}
+
+/// A file name for an entry: its stored name, with every character a file name can't carry on
+/// some system this runs on written as `_`, plus the extension.
+fn file_name(entry: &str, extension: &str) -> String {
+    let stem: String = entry
+        .chars()
+        .map(|c| match c {
+            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+            c if c.is_control() => '_',
+            c => c,
+        })
+        .collect();
+    format!("{stem}.{extension}")
+}
+
+/// `name`, or `name` with `-2`, `-3`, ... before its extension: the first that is not in `taken`,
+/// compared ignoring case, as a file system may.
+fn untaken(name: &str, taken: &[String]) -> String {
+    let (stem, extension) = name.rsplit_once('.').unwrap_or((name, ""));
+    let mut candidate = name.to_string();
+    let mut n = 1;
+    while taken.contains(&candidate.to_lowercase()) {
+        n += 1;
+        candidate = format!("{stem}-{n}.{extension}");
+    }
+    candidate
 }
 
 /// The listing's layout. The values come from the core, shared with the GUI (D-032); this owns
